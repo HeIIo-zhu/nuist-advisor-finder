@@ -1,0 +1,6 @@
+name = "nuist-advisor-roster"
+main = "index.js"
+compatibility_date = "2026-01-01"
+
+[vars]
+CACHE_TTL = "1800"

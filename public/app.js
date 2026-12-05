@@ -44,10 +44,14 @@ const DATA_URL = './data/teachers.json';
 const META_URL = './data/meta.json';
 const API_URL = '/api/teachers';
 const POLL_MS = 60000;
+// Cloudflare Worker 实时名录 API（部署后把地址填进 public/config.js 即可启用；留空则自动跳过）
+const WORKER_URL = (typeof window !== 'undefined' && window.NUIST_WORKER_URL || '').replace(/\/$/, '');
+const WORKER_TTL_MS = 30 * 60 * 1000; // 前端缓存 30 分钟，避免每次打开都现抓
 let bound = false;
 let lastGeneratedAt = null;
 let pollTimer = null;
 let refreshing = false;
+let liveMeta = null; // 实时名录的来源信息
 
 async function fetchJson(url, bust) {
   const u = bust ? `${url}${url.includes('?') ? '&' : '?'}t=${Date.now()}` : url;
@@ -68,6 +72,57 @@ async function loadTeachers() {
     }
   }
   throw new Error(errors.join('；'));
+}
+
+// 从 Cloudflare Worker 拉取实时名录；失败返回 null（静默回退静态快照）
+async function fetchLiveRoster() {
+  if (!WORKER_URL) return null;
+  try {
+    const cached = sessionStorage.getItem('nuistLiveRoster');
+    if (cached) {
+      const obj = JSON.parse(cached);
+      if (Date.now() - obj.savedAt < WORKER_TTL_MS) return obj.data;
+    }
+  } catch (_) { /* sessionStorage 不可用时忽略 */ }
+  try {
+    const res = await fetch(`${WORKER_URL}/api/teachers`, { cache: 'no-store' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const d = await res.json();
+    if (!d || !Array.isArray(d.teachers) || !d.teachers.length) throw new Error('实时名录为空');
+    try { sessionStorage.setItem('nuistLiveRoster', JSON.stringify({ savedAt: Date.now(), data: d })); } catch (_) {}
+    return d;
+  } catch (_) {
+    return null; // Worker 未部署 / 失败 → 用静态数据，不影响使用
+  }
+}
+
+// 用实时名录覆盖静态快照的实时字段，保留快照里的论文/项目详情。
+// 新增教师（快照里没有）以名录数据补入，详情留空。
+function mergeLiveRoster(snapshot, live) {
+  if (!live || !Array.isArray(live.teachers)) return { data: snapshot, merged: 0, added: 0 };
+  const byId = new Map();
+  const byName = new Map();
+  for (const t of snapshot.teachers) {
+    if (t.id != null) byId.set(String(t.id), t);
+    if (t.name) byName.set(String(t.name).trim(), t);
+  }
+  let merged = 0;
+  let added = 0;
+  for (const r of live.teachers) {
+    const target = (r.id != null && byId.get(String(r.id))) || (r.name && byName.get(String(r.name).trim()));
+    if (target) {
+      // 只覆盖会实时变化的字段；detail / score / 论文项目等保留快照
+      for (const k of ['unit', 'gtutor', 'doctorTutor', 'academicians', 'ename', 'clicks', 'praises', 'url']) {
+        if (r[k] != null && r[k] !== '') target[k] = r[k];
+      }
+      merged++;
+    } else {
+      snapshot.teachers.push({ ...r, detail: null });
+      byId.set(String(r.id), snapshot.teachers[snapshot.teachers.length - 1]);
+      added++;
+    }
+  }
+  return { data: snapshot, merged, added };
 }
 
 function humanAge(ms) {
@@ -111,8 +166,24 @@ function refreshFiltersPreservingState() {
 async function load({ silent = false } = {}) {
   try {
     const data = await loadTeachers();
-    state.all = data.teachers || [];
     const meta = data.meta || {};
+
+    // 尝试用 Worker 实时名录覆盖（失败则保留快照，不影响使用）
+    const live = await fetchLiveRoster();
+    let merged = 0;
+    let added = 0;
+    if (live) {
+      const result = mergeLiveRoster(data, live);
+      merged = result.merged;
+      added = result.added;
+      liveMeta = {
+        generatedAt: live.meta?.generatedAt,
+        total: live.meta?.totalListed,
+        source: 'worker-live',
+      };
+    }
+
+    state.all = data.teachers || [];
     lastGeneratedAt = meta.generatedAt || null;
     renderMeta(meta);
     if (silent) {
@@ -123,7 +194,11 @@ async function load({ silent = false } = {}) {
       if (!bound) { bindEvents(); bound = true; }
     }
     applyFilters();
-    setStatus('ok', `数据已同步 · ${new Date().toLocaleTimeString('zh-CN')}`);
+    if (live) {
+      setStatus('ok', `实时名录已同步 ${merged} 人${added ? ` +新增 ${added}` : ''} · ${new Date().toLocaleTimeString('zh-CN')}`);
+    } else {
+      setStatus('ok', `数据已同步 · ${new Date().toLocaleTimeString('zh-CN')}`);
+    }
   } catch (e) {
     $('metaLine').textContent = '数据加载失败：' + e.message;
     setStatus('err', '数据加载失败');
