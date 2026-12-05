@@ -90,14 +90,6 @@ jobs:
             echo "已推送新数据"
           fi
 
-      # GITHUB_TOKEN 的推送不会再触发其它工作流，因此显式触发页面重新部署
-      - name: 触发 GitHub Pages 重新部署
-        if: steps.commit.outputs.changed == 'true'
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh workflow run deploy-pages.yml --ref main
-
       # 若配置了 Cloudflare Deploy Hook（仓库 Secrets 里的 CF_DEPLOY_HOOK），主动触发一次构建
       - name: 触发 Cloudflare Pages 重新部署
         if: steps.commit.outputs.changed == 'true'
