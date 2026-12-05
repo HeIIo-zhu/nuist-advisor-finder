@@ -207,9 +207,11 @@ nuist-advisor-finder/
 
 | 平台 | 地址 | 说明 |
 |---|---|---|
-| **Cloudflare Pages（推荐，更快）** | https://nuist-advisor.pages.dev | 全球 CDN，实测首页约 0.4s |
-| GitHub Pages（备用） | https://heiio-zhu.github.io/nuist-advisor-finder/ | 自动随 push 部署 |
-| Worker 实时 API | https://nuist-advisor-roster.zym18905144512.workers.dev | 现抓官网名录 |
+| **网页（主用）** | https://nuist-advisor.pages.dev | Cloudflare Pages，浏览器实测平均 0.7 秒 |
+| 实时 API | https://nuist-advisor-roster.zym18905144512.workers.dev | Worker 现抓官网名录 |
+
+> 已停用 GitHub Pages：同一页面在 GitHub Pages 上浏览器实测平均 9.3 秒（国内访问 github.io 慢），
+> 与 Cloudflare Pages 相差 12 倍以上。
 
 数据加载策略：首屏读 `data/teachers.slim.json`（约 280KB gzip，秒开），
 点开某位导师时才按需加载 `data/details.json` 里的论文与项目详情。
