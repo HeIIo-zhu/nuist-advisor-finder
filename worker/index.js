@@ -111,8 +111,12 @@ export default {
       return new Response(null, { status: 204, headers: CORS });
     }
     const url = new URL(request.url);
-    if (!['/api/teachers', '/', '/api/meta'].includes(url.pathname)) {
+    if (!['/api/teachers', '/', '/api/meta', '/api/health'].includes(url.pathname)) {
       return json({ error: 'Not Found' }, 404);
+    }
+
+    if (url.pathname === '/api/health') {
+      return json({ ok: true, service: 'nuist-advisor-roster', time: new Date().toISOString() });
     }
 
     const cache = caches.default;
