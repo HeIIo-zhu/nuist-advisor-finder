@@ -106,6 +106,21 @@ async function fetchAllRoster(signal) {
 }
 
 export default {
+  // 定时预热：由 wrangler.toml 的 cron 每 30 分钟触发一次，
+  // 提前把名录抓进缓存。用户访问时直接读缓存，避免等待 30+ 秒的抓取。
+  async scheduled(_controller, env, ctx) {
+    ctx.waitUntil(
+      (async () => {
+        const cache = caches.default;
+        const payload = await fetchAllRoster();
+        await cache.put(CACHE_KEY, new Response(JSON.stringify(payload), {
+          headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': `max-age=${TTL}` },
+        }));
+        console.log(`[cron] 名录缓存已刷新：${payload.teachers.length} 人 @ ${payload.meta.generatedAt}`);
+      })().catch((e) => console.error('[cron] 预热失败：', String(e && e.message || e)))
+    );
+  },
+
   async fetch(request, env, ctx) {
     if (request.method === 'OPTIONS') {
       return new Response(null, { status: 204, headers: CORS });
