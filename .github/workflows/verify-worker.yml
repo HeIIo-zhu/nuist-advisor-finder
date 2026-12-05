@@ -5,13 +5,11 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     steps:
-      - name: 调用 Worker health
+      - name: health
+        run: curl -fsS --max-time 30 https://nuist-advisor-roster.zym18905144512.workers.dev/api/health
+      - name: 第一次请求（可能触发抓取）
+        run: curl -sS --max-time 90 -o r1.json -w "FIRST: HTTP %{http_code} size %{size_download} time %{time_total}s\n" https://nuist-advisor-roster.zym18905144512.workers.dev/api/teachers
+      - name: 第二次请求（应命中缓存）
         run: |
-          echo "=== health ==="
-          curl -fsS --max-time 30 https://nuist-advisor-roster.zym18905144512.workers.dev/api/health || echo "health failed"
-      - name: 调用 Worker 实时名录
-        run: |
-          echo "=== roster ==="
-          curl -sS --max-time 90 -o roster.json -w "HTTP %{http_code} size %{size_download} time %{time_total}s\n" https://nuist-advisor-roster.zym18905144512.workers.dev/api/teachers
-          head -c 300 roster.json; echo
-          node -e "const d=require('./roster.json'); console.log('total=',d.meta?.totalListed,'fetched=',d.teachers?.length,'first=',d.teachers?.[0]?.name,'error=',d.error||'none')"
+          curl -sS --max-time 30 -o r2.json -w "SECOND: HTTP %{http_code} size %{size_download} time %{time_total}s\n" https://nuist-advisor-roster.zym18905144512.workers.dev/api/teachers
+          node -e "const d=require('./r2.json'); console.log('total=',d.meta?.totalListed,'fetched=',d.teachers?.length,'error=',d.error||'none')"
