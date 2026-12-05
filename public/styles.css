@@ -289,3 +289,61 @@ body.drawerOpen .drawerMask { background: rgba(18, 28, 45, .18); }
   .topbar { flex-wrap: wrap; gap: 10px; }
   #searchBox { width: 100%; }
 }
+
+/* ---------- 加载动画 ---------- */
+.splash {
+  position: fixed; inset: 0; z-index: 9999;
+  display: grid; place-items: center;
+  background: radial-gradient(circle at 50% 42%, #17335e 0%, #0d1b2e 55%, #08111d 100%);
+  transition: opacity .55s ease, visibility .55s ease;
+}
+.splash.hide { opacity: 0; visibility: hidden; pointer-events: none; }
+
+.splashInner { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 24px; }
+.splashLogo { position: relative; width: 152px; height: 152px; filter: drop-shadow(0 0 18px rgba(90,170,255,.35)); }
+
+.ring { stroke-linecap: round; transform-origin: 60px 60px; }
+.ring1 { stroke: rgba(100,175,255,.95); stroke-width: 2.6; stroke-dasharray: 88 239; animation: spin 2.4s linear infinite; }
+.ring2 { stroke: rgba(130,220,255,.8); stroke-width: 2.2; stroke-dasharray: 62 189; animation: spin 1.7s linear infinite reverse; }
+.ring3 { stroke: rgba(190,225,255,.5); stroke-width: 1.8; stroke-dasharray: 36 140; animation: spin 1.15s linear infinite; }
+
+.splashMark { font: 700 19px/1 var(--font-sans, sans-serif); fill: #f4f9ff; letter-spacing: 1px; }
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.splashTitle {
+  margin: 10px 0 0; font-size: 22px; font-weight: 600; color: #eef5ff;
+  letter-spacing: 1.2px; text-shadow: 0 0 24px rgba(120,190,255,.35);
+}
+.splashSub {
+  margin: 0; font-size: 13px; color: #9dc0e8; min-height: 19px;
+  transition: color .3s; letter-spacing: .4px;
+}
+
+.splashBar {
+  width: 300px; height: 3.5px; margin-top: 10px;
+  background: rgba(255,255,255,.12); border-radius: 3px; overflow: hidden;
+}
+.splashBarFill {
+  width: 0%; height: 100%; border-radius: 3px;
+  background: linear-gradient(90deg, #3b8eea, #7fd4ff);
+  transition: width .45s cubic-bezier(.3,.8,.3,1);
+  box-shadow: 0 0 12px rgba(120,200,255,.55);
+}
+
+.splashSteps { display: flex; gap: 18px; margin-top: 4px; }
+.splashSteps .step {
+  font-size: 11px; color: #5b7899; letter-spacing: .5px;
+  position: relative; transition: color .3s;
+}
+.splashSteps .step.done { color: #7fd4ff; }
+.splashSteps .step.done::before { content: "✓ "; }
+.splashSteps .step.active { color: #cfe6ff; animation: pulse 1.2s ease-in-out infinite; }
+.splashSteps .step.active::before { content: "◌ "; }
+
+@keyframes pulse { 0%,100% { opacity: .5; } 50% { opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .ring1, .ring2, .ring3 { animation: none; }
+  .splashSteps .step.active { animation: none; }
+}
