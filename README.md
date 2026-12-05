@@ -203,6 +203,17 @@ nuist-advisor-finder/
 - 标签页重新可见时立即检查一次
 - 本地 Node 服务模式下若静态文件不可用，自动回退到 `/api/teachers`
 
+## 在线地址
+
+| 平台 | 地址 | 说明 |
+|---|---|---|
+| **Cloudflare Pages（推荐，更快）** | https://nuist-advisor.pages.dev | 全球 CDN，实测首页约 0.4s |
+| GitHub Pages（备用） | https://heiio-zhu.github.io/nuist-advisor-finder/ | 自动随 push 部署 |
+| Worker 实时 API | https://nuist-advisor-roster.zym18905144512.workers.dev | 现抓官网名录 |
+
+数据加载策略：首屏读 `data/teachers.slim.json`（约 280KB gzip，秒开），
+点开某位导师时才按需加载 `data/details.json` 里的论文与项目详情。
+
 ## Cloudflare Worker 实时名录（已部署）
 
 Worker 地址：`https://nuist-advisor-roster.zym18905144512.workers.dev`
