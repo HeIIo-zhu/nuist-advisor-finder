@@ -167,25 +167,41 @@ function refreshFiltersPreservingState() {
   state.selectedUnits = units;
 }
 
+// ---------- 加载动画控制 ----------
+const splashStart = Date.now();
+
+function splashStep(step, state) {
+  const el = document.querySelector(`.splashSteps .step[data-step="${step}"]`);
+  if (!el) return;
+  el.classList.remove('active', 'done');
+  if (state) el.classList.add(state);
+}
+
+function splashProgress(pct, text) {
+  const bar = $('splashBarFill');
+  if (bar) bar.style.width = `${Math.max(0, Math.min(100, pct))}%`;
+  const sub = $('splashSub');
+  if (sub && text) sub.textContent = text;
+}
+
+function hideSplash() {
+  const sp = $('splash');
+  if (!sp || sp.classList.contains('hide')) return;
+  splashProgress(100, '加载完成');
+  document.querySelectorAll('.splashSteps .step').forEach((s) => {
+    s.classList.remove('active');
+    s.classList.add('done');
+  });
+  setTimeout(() => sp.classList.add('hide'), 260);
+  setTimeout(() => { sp.style.display = 'none'; }, 900);
+}
+
 async function load({ silent = false } = {}) {
+  if (!silent) { splashStep('connect', 'active'); splashProgress(18, '正在连接数据源…'); }
   try {
     const data = await loadTeachers();
     const meta = data.meta || {};
-
-    // 尝试用 Worker 实时名录覆盖（失败则保留快照，不影响使用）
-    const live = await fetchLiveRoster();
-    let merged = 0;
-    let added = 0;
-    if (live) {
-      const result = mergeLiveRoster(data, live);
-      merged = result.merged;
-      added = result.added;
-      liveMeta = {
-        generatedAt: live.meta?.generatedAt,
-        total: live.meta?.totalListed,
-        source: 'worker-live',
-      };
-    }
+    if (!silent) { splashStep('connect', 'done'); splashStep('roster', 'active'); splashProgress(55, '正在载入导师名录…'); }
 
     state.all = data.teachers || [];
     lastGeneratedAt = meta.generatedAt || null;
@@ -197,16 +213,43 @@ async function load({ silent = false } = {}) {
       buildUnitSelect();
       if (!bound) { bindEvents(); bound = true; }
     }
+    if (!silent) { splashStep('roster', 'done'); splashStep('render', 'active'); splashProgress(92, '正在渲染界面…'); }
+
     applyFilters();
-    if (live) {
-      setStatus('ok', `实时名录已同步 ${merged} 人${added ? ` +新增 ${added}` : ''} · ${new Date().toLocaleTimeString('zh-CN')}`);
-    } else {
-      setStatus('ok', `数据已同步 · ${new Date().toLocaleTimeString('zh-CN')}`);
+    setStatus('ok', `数据已同步 · ${new Date().toLocaleTimeString('zh-CN')}`);
+
+    // 首屏已渲染 → 关闭动画，用户立刻可用
+    // 保证动画至少显示 1.2 秒，避免本地秒开时一闪而过、看不清
+    if (!silent) {
+      const elapsed = Date.now() - splashStart;
+      const wait = Math.max(0, 1200 - elapsed);
+      setTimeout(hideSplash, wait);
     }
+
+    // 实时名录在后台异步合并，不再阻塞首屏
+    mergeLiveInBackground(data);
   } catch (e) {
     $('metaLine').textContent = '数据加载失败：' + e.message;
     setStatus('err', '数据加载失败');
+    if (!silent) {
+      splashProgress(100, '加载失败：' + e.message);
+      splashStep('render', 'done');
+      setTimeout(hideSplash, 900);
+    }
   }
+}
+
+// 后台拉取 Worker 实时名录，成功则静默合并刷新（不阻塞界面）
+async function mergeLiveInBackground(snapshot) {
+  const live = await fetchLiveRoster();
+  if (!live) return;
+  const result = mergeLiveRoster(snapshot, live);
+  liveMeta = { generatedAt: live.meta?.generatedAt, total: live.meta?.totalListed, source: 'worker-live' };
+  state.all = snapshot.teachers || [];
+  refreshFiltersPreservingState();
+  applyFilters();
+  const extra = result.added ? ` +新增 ${result.added}` : '';
+  setStatus('ok', `实时名录已同步 ${result.merged} 人${extra} · ${new Date().toLocaleTimeString('zh-CN')}`);
 }
 
 // 每 60 秒比对轻量 meta.json，发现新数据自动重载（无需手动 F5）
@@ -714,4 +757,12 @@ function exportCsv() {
   URL.revokeObjectURL(a.href);
 }
 
-load().then(startPolling);
+// 兜底：即使加载异常/网络挂死，动画最多停留 15 秒也必须让用户进入界面
+const splashGuard = setTimeout(() => {
+  splashProgress(100, '加载较慢，正在进入界面…');
+  setTimeout(hideSplash, 600);
+}, 15000);
+
+load()
+  .then(() => { clearTimeout(splashGuard); startPolling(); })
+  .catch(() => { clearTimeout(splashGuard); hideSplash(); });
