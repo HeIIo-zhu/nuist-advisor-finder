@@ -84,15 +84,19 @@ async function fetchLiveRoster() {
       if (Date.now() - obj.savedAt < WORKER_TTL_MS) return obj.data;
     }
   } catch (_) { /* sessionStorage 不可用时忽略 */ }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 4000); // 不可达时 4 秒内回退，不拖慢页面
   try {
-    const res = await fetch(`${WORKER_URL}/api/teachers`, { cache: 'no-store' });
+    const res = await fetch(`${WORKER_URL}/api/teachers`, { cache: 'no-store', signal: controller.signal });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const d = await res.json();
     if (!d || !Array.isArray(d.teachers) || !d.teachers.length) throw new Error('实时名录为空');
     try { sessionStorage.setItem('nuistLiveRoster', JSON.stringify({ savedAt: Date.now(), data: d })); } catch (_) {}
     return d;
   } catch (_) {
-    return null; // Worker 未部署 / 失败 → 用静态数据，不影响使用
+    return null; // Worker 未部署 / 不可达 / 失败 → 用静态数据，不影响使用
+  } finally {
+    clearTimeout(timer);
   }
 }
 
