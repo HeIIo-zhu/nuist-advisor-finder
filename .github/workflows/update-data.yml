@@ -69,6 +69,7 @@ jobs:
         run: |
           mv .tmp/teachers.pending.json public/data/teachers.json
           node scripts/write-meta.js
+          node scripts/build-slim.js
           rm -rf .tmp
           echo "数据已更新，生成时间：$(node -p "require('./public/data/meta.json').generatedAt")"
 
@@ -78,7 +79,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add public/data/teachers.json public/data/meta.json
+          git add public/data/teachers.json public/data/meta.json public/data/teachers.slim.json public/data/details.json
           if git diff --cached --quiet; then
             echo "数据与线上一致，无需提交"
             echo "changed=false" >> "$GITHUB_OUTPUT"
