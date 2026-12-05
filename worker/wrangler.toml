@@ -4,3 +4,7 @@ compatibility_date = "2026-01-01"
 
 [vars]
 CACHE_TTL = "1800"
+
+# 每 30 分钟自动抓取官网名录并预热缓存，用户访问时秒回
+[triggers]
+crons = ["*/30 * * * *"]
