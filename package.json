@@ -9,9 +9,10 @@
     "scrape": "node src/scrape.js --detail",
     "verify": "node scripts/verify-data.js",
     "meta": "node scripts/write-meta.js",
-    "update": "node src/scrape.js --detail && node scripts/verify-data.js && node scripts/write-meta.js",
+    "update": "node src/scrape.js --detail && node scripts/verify-data.js && node scripts/write-meta.js && node scripts/build-slim.js",
     "rescore": "node src/rescore.js",
-    "test": "node test/frontend.test.js"
+    "test": "node test/frontend.test.js",
+    "build:slim": "node scripts/build-slim.js"
   },
   "engines": {
     "node": ">=18"
