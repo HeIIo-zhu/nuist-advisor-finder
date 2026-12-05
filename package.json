@@ -1,0 +1,19 @@
+{
+  "name": "nuist-advisor-finder",
+  "version": "1.0.0",
+  "description": "南信大科研导师硬指标筛查器 —— 面向保研选导师的硬指标排序筛选工具",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "node src/server.js --port=5173",
+    "scrape": "node src/scrape.js --detail",
+    "verify": "node scripts/verify-data.js",
+    "meta": "node scripts/write-meta.js",
+    "update": "node src/scrape.js --detail && node scripts/verify-data.js && node scripts/write-meta.js",
+    "rescore": "node src/rescore.js",
+    "test": "node test/frontend.test.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
