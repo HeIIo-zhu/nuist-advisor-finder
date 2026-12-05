@@ -202,3 +202,14 @@ nuist-advisor-finder/
   发现 `generatedAt` 变化即自动重载数据，并**保留当前筛选条件**
 - 标签页重新可见时立即检查一次
 - 本地 Node 服务模式下若静态文件不可用，自动回退到 `/api/teachers`
+
+## Cloudflare Worker 实时名录（已部署）
+
+Worker 地址：`https://nuist-advisor-roster.zym18905144512.workers.dev`
+
+- 被访问时现抓 faculty.nuist.edu.cn 全校名录（34 页 / 约 3367 人），返回实时字段
+- 每 30 分钟由 Cloudflare cron 自动预热缓存，用户访问时秒回
+- 前端在 `public/config.js` 里读取该地址；Worker 不可达时 4 秒内回退静态快照，不影响使用
+- 源码在 `worker/index.js`，部署命令：`cd worker && npx wrangler deploy`
+- 自检：`GET /api/health`；数据：`GET /api/teachers`
+- 注意：Worker 只抓名录（姓名/导师资格/单位/访问量），论文与项目详情仍用 GitHub 每日快照
