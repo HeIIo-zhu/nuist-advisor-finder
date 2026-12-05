@@ -40,7 +40,9 @@ const esc = (s) =>
 // ---------- 数据载入 ----------
 // 静态托管（Cloudflare Pages / GitHub Pages）优先读静态 JSON；
 // 本地 start.bat 起的 Node 服务则回退到 /api/teachers。两种部署共用同一份前端。
-const DATA_URL = './data/teachers.json';
+const DATA_URL = './data/teachers.slim.json';
+const DATA_FULL_URL = './data/teachers.json';
+const DETAILS_URL = './data/details.json';
 const META_URL = './data/meta.json';
 const API_URL = '/api/teachers';
 const POLL_MS = 60000;
@@ -53,18 +55,29 @@ let pollTimer = null;
 let refreshing = false;
 let liveMeta = null; // 实时名录的来源信息
 
-async function fetchJson(url, bust) {
+// 带超时的 JSON 请求：避免网络卡住时无限等待（这是页面一直停在"正在连接数据源"的根因）
+async function fetchJson(url, bust, timeoutMs = 12000) {
   const u = bust ? `${url}${url.includes('?') ? '&' : '?'}t=${Date.now()}` : url;
-  const res = await fetch(u, { cache: 'no-store' });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return res.json();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(u, { cache: 'no-store', signal: controller.signal });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return await res.json();
+  } catch (e) {
+    if (e.name === 'AbortError') throw new Error(`请求超时（${Math.round(timeoutMs / 1000)} 秒）`);
+    throw e;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 async function loadTeachers() {
   const errors = [];
-  for (const url of [DATA_URL, API_URL]) {
+  // 优先精简数据（约 280KB gzip，秒开）；失败再试完整数据 / 本地 API
+  for (const url of [DATA_URL, DATA_FULL_URL, API_URL]) {
     try {
-      const d = await fetchJson(url, true);
+      const d = await fetchJson(url, true, url === API_URL ? 15000 : 20000);
       if (!d || !Array.isArray(d.teachers) || !d.teachers.length) throw new Error('数据为空或格式异常');
       return d;
     } catch (e) {
@@ -72,6 +85,31 @@ async function loadTeachers() {
     }
   }
   throw new Error(errors.join('；'));
+}
+
+// 打开详情抽屉时按需加载该教师的完整详情（论文/项目/简介等），不拖慢首屏
+let detailsCache = null;
+let detailsLoading = null;
+
+async function loadFullDetail(id) {
+  const t = state.all.find((x) => x.id === id);
+  if (!t) return null;
+  if (t.detail && !t.detail.__slim) return t.detail; // 已加载过完整详情
+  try {
+    if (!detailsCache) {
+      if (!detailsLoading) detailsLoading = fetchJson(DETAILS_URL, true, 20000);
+      detailsCache = await detailsLoading;
+      detailsLoading = null;
+    }
+    const extra = detailsCache[String(id)] || detailsCache[id];
+    if (extra) {
+      t.detail = Object.assign({}, t.detail || {}, extra);
+      delete t.detail.__slim;
+    }
+  } catch (_) {
+    detailsLoading = null; // 失败下次再试
+  }
+  return t.detail;
 }
 
 // 从 Cloudflare Worker 拉取实时名录；失败返回 null（静默回退静态快照）
@@ -593,9 +631,19 @@ function renderPager() {
 }
 
 // ---------- 抽屉详情 ----------
-function openDrawer(id) {
+async function openDrawer(id) {
   const t = state.all.find((x) => x.id === id);
   if (!t) return;
+
+  // 首屏只加载了精简数据；打开抽屉时按需拉取该教师完整详情
+  if (t.detail && t.detail.__slim) {
+    $('drawerBody').innerHTML = '<div class="dLoading">正在加载该导师的论文与项目详情…</div>';
+    $('drawer').hidden = false;
+    $('drawerMask').hidden = false;
+    document.body.classList.add('drawerOpen');
+    await loadFullDetail(id);
+  }
+
   const d = t.detail || {};
   const m = d.metrics || {};
   const p = d.profile || {};
