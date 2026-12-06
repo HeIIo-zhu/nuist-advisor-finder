@@ -273,6 +273,8 @@ async function fetchDetail(row) {
     quotaNum: Math.max(enrollment.quotaNum || 0, selfStats.quotaNum || 0),
     isDoctor,
     isMaster,
+    // 官网导师字段为空，但主页自述招研究生/带团队（如「欢迎研究生加入本团队」）
+    selfTutor: !isDoctor && !isMaster && !!selfStats.selfTutorSignal,
     rankLevel: rankLevel(profile.title || row.prorank),
     honorWeight: honors.reduce((s, h) => s + h.weight, 0),
     students:
