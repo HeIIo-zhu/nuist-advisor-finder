@@ -445,7 +445,8 @@ function applyFilters() {
     const d = t.detail || {};
 
     if (onlyDoctor && !t.isDoctor) return false;
-    if (onlyTutor && !t.isDoctor && !t.isMaster) return false;
+    // 官网字段为空但主页自述招研究生的老师也算导师候选（如「欢迎加入本团队」）
+    if (onlyTutor && !t.isDoctor && !t.isMaster && !m.selfTutor) return false;
     if (onlyQuota && !(m.hasQuota || (m.quotaNum || 0) > 0)) return false;
 
     if (state.selectedRanks.size && !state.selectedRanks.has(t.rankGroup)) return false;
@@ -558,6 +559,7 @@ function renderTable() {
       const flags = [];
       if (t.isDoctor) flags.push('<span class="tag doc">博导</span>');
       else if (t.isMaster) flags.push('<span class="tag mas">硕导</span>');
+      else if (m.selfTutor) flags.push('<span class="tag self">自述带生</span>');
       else flags.push('<span class="tag none">非导师</span>');
 
       if (m.hasQuota || (m.quotaNum || 0) > 0)
@@ -729,7 +731,7 @@ async function openDrawer(id) {
       <h2>${esc(t.name)} <span style="font-size:13px;color:var(--text-3);font-weight:400">${esc(t.ename || '')}</span></h2>
       <div class="dUnit">${esc(t.unit || '')}</div>
       <div class="dTags">
-        ${t.isDoctor ? '<span class="tag doc">博士生导师</span>' : t.isMaster ? '<span class="tag mas">硕士生导师</span>' : ''}
+        ${t.isDoctor ? '<span class="tag doc">博士生导师</span>' : t.isMaster ? '<span class="tag mas">硕士生导师</span>' : m.selfTutor ? '<span class="tag self">主页自述带研究生（官网未标注导师资格）</span>' : ''}
         ${honors}
         ${(m.hasQuota || m.quotaNum) ? `<span class="tag quota">招生${m.quotaNum ? ' ' + m.quotaNum + '名' : ''}</span>` : ''}
       </div>
