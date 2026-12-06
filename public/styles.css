@@ -190,6 +190,7 @@ html, body {
 .tag.quota { background: #e7f6ec; color: var(--down); }
 .tag.honor { background: #fdf3e0; color: var(--gold); }
 .tag.none { background: #f2f4f7; color: var(--text-3); }
+.tag.self { background: #fff4e0; color: #a8600a; border: 1px solid #f0d9a8; }
 
 .num { font-weight: 600; }
 .num.zero { color: var(--text-3); font-weight: 400; }
