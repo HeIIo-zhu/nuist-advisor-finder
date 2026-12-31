@@ -1,6 +1,15 @@
 // 南信大教师主页平台（VSB）抓取核心
 // 数据源：faculty.nuist.edu.cn
 
+import dns from 'node:dns';
+import net from 'node:net';
+
+// 跨境环境（如 GitHub Actions）修复：Node 的 autoSelectFamily 单地址连接尝试默认仅 250ms，
+// 而连国内站点常需 1~2 秒，会在 250ms 就被判 ETIMEDOUT（同机 curl 用系统默认超时则正常）。
+// 这里强制 IPv4 优先并关闭 autoSelectFamily，行为与 curl 一致。
+dns.setDefaultResultOrder('ipv4first');
+if (typeof net.setDefaultAutoSelectFamily === 'function') net.setDefaultAutoSelectFamily(false);
+
 const BASE = 'https://faculty.nuist.edu.cn';
 const LIST_PAGE = `${BASE}/fljs.jsp?urltype=tree.TreeTempUrl&wbtreeid=1023`;
 const SEARCH_API = `${BASE}/system/resource/tsites/advancesearch.jsp`;
